@@ -9,7 +9,7 @@ import (
 
 func collectDynSegsIndices(segs []string) []int {
 	dynSegsIndices := make([]int, 0)
-	
+
 	for i, seg := range segs {
 		if strings.HasPrefix(seg, ":") {
 			dynSegsIndices = append(dynSegsIndices, i)
@@ -50,4 +50,8 @@ func sortRoutes[H any](routes []*dynRoute[H]) {
 
 		return 0
 	})
+}
+
+func getQueryStr(ctx origCtx) string {
+	return u.BytesToStringUnsafe(ctx.Request.URI().QueryString())
 }

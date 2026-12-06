@@ -1,8 +1,9 @@
 package http
 
 import (
-	err "github.com/adagit94/golib/errors"
 	str "strings"
+
+	err "github.com/adagit94/golib/errors"
 )
 
 const (
@@ -24,8 +25,8 @@ type IRouter[H any] interface {
 	Select(path, method string) (H, PathParams)
 }
 
-// Creates router with support for dynamic segments & query params.
-func CreateRouter[H any]() IRouter[H] {
+// Creates new router to be used in larger context of specific server abstraction.
+func NewRouter[H any]() IRouter[H] {
 	router := &router[H]{tree: make(tree[H])}
 	return router
 }
@@ -89,7 +90,7 @@ func (router *router[H]) Route(path string) IRoute[H] {
 	return route
 }
 
-// Select is mean't to be wrapped inside of specific http implementation entry point for incoming requests. It returns selected handler with parsed path parameters for a found route. It panics in case no route gets matched or method doesn't exists in register, so it's important to recover and handle such potential errors gracefully in outer code.
+// Select is mean't to be wrapped inside of specific http implementation entry point request handler. It returns selected user handler with parsed path parameters for a found route. It panics in case no route gets matched or method doesn't exists in register, so it's important to recover and handle such potential errors gracefully in outer code.
 func (router *router[H]) Select(path, method string) (H, PathParams) {
 	methodRoutes, methodRoutesFound := router.tree[method]
 
@@ -109,7 +110,7 @@ func (router *router[H]) Select(path, method string) (H, PathParams) {
 		panic(&err.Err{Code: err.HttpNotFoundCode, Message: "Route not registered."})
 	}
 
-outter:
+outer:
 	for _, dynRoute := range dynRoutes {
 		for i, routeSeg := range dynRoute.segs {
 			if routeSeg.dyn {
@@ -117,7 +118,7 @@ outter:
 			}
 
 			if routeSeg.seg != segs[i] {
-				continue outter
+				continue outer
 			}
 		}
 

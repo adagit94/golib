@@ -5,7 +5,7 @@ import (
 )
 
 type Err struct {
-	Code    uint16 `json:"code"`
+	Code    int `json:"code"`
 	Message string `json:"message"`
 }
 
@@ -13,6 +13,6 @@ func (err *Err) Error() string {
 	return fmt.Sprintf("[%d]: %s", err.Code, err.Message)
 }
 
-func CreateError(code uint16, message string) *Err {
+func CreateError(code int, message string) *Err {
 	return &Err{Code: code, Message: message}
 }

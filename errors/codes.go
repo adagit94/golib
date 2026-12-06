@@ -1,7 +1,7 @@
 package errors
 
 const (
-	ChannelNotClosedCode uint16 = iota
+	ChannelNotClosedCode int = iota
 	TcpAcceptCode
 	TcpReadCode
 	WsReadMessageCode

@@ -9,5 +9,7 @@ const (
 	WsWritePingMessageCode
 	WsInvalidMessageCode
 	WsNoPongCode
+	InvalidId
+	AlreadyRegistered
 	HttpNotFoundCode = 404
 )

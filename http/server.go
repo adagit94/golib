@@ -11,7 +11,7 @@ import (
 
 type origServer = *fasthttp.Server
 type origCtx = *fasthttp.RequestCtx
-type ReqHandler func(ctx *Ctx, pathParams PathParams)
+type ReqHandler func(req *Req, res *Res, pathParams PathParams)
 type QueryParams map[string][]string
 type PubErr = errs.Err
 
@@ -46,90 +46,94 @@ func (se *Server) prepServer() origServer {
 }
 
 func (se *Server) routeReq(ctx origCtx) {
-	req := &Ctx{original: ctx}
+	req, res := &Req{ctx: ctx}, &Res{ctx: ctx}
 
 	defer func() {
 		if err := recover(); err != nil {
-			se.handleRouteErr(req, err)
+			se.handleRouteErr(res, err)
 		}
 	}()
 
 	handler, params := se.router.Select(u.BytesToStringUnsafe(ctx.Path()), u.BytesToStringUnsafe(ctx.Method()))
-	handler(req, params)
+	handler(req, res, params)
 }
 
-func (se *Server) handleRouteErr(ctx *Ctx, err any) {
+func (se *Server) handleRouteErr(res *Res, err any) {
 	codeErr, ok := err.(PubErr)
 
 	if ok {
-		ctx.SendJson(codeErr.Code, codeErr)
+		res.Json(codeErr.Code, codeErr)
 	} else {
-		ctx.SendInternalErrJson()
+		res.InternalErr()
 	}
 }
 
-type Ctx struct {
-	original origCtx
+type Req struct {
+	ctx origCtx
 }
 
-func (ctx *Ctx) ExtractQueryParams() QueryParams {
-	return u.ParseQueryStr(getQueryStr(ctx.original))
+func (req *Req) QueryParams() QueryParams {
+	return u.ParseQueryStr(getQueryStr(req.ctx))
 }
 
-func (ctx *Ctx) GetReqBody() []byte {
-	return ctx.original.Request.Body()
+func (req *Req) Body() []byte {
+	return req.ctx.Request.Body()
 }
 
-func (ctx *Ctx) GetReqBodyStream() io.Reader {
-	return ctx.original.RequestBodyStream()
+func (req *Req) ReadJson[T any](target *T) (*T, error) {
+	return u.JsonParseStr(u.BytesToStringUnsafe(req.ctx.Request.Body()), target)
 }
 
-func (ctx *Ctx) CloseReqBodyStream() error {
-	return ctx.original.Request.CloseBodyStream()
+func (req *Req) BodyStream() io.Reader {
+	return req.ctx.RequestBodyStream()
 }
 
-func (ctx *Ctx) ReadJson[T any](target *T) (*T, error) {
-	return u.JsonParseStr(u.BytesToStringUnsafe(ctx.original.Request.Body()), target)
+func (req *Req) CloseBodyStream() error {
+	return req.ctx.Request.CloseBodyStream()
 }
 
-func (ctx *Ctx) SendJson(statusCode int, data any) {
+type Res struct {
+	ctx origCtx
+}
+
+func (res *Res) Json(statusCode int, data any) {
 	json, err := u.JsonStr(data)
 
 	if err != nil {
-		fmt.Println("SendJson: Serialization of data failed.")
-		ctx.SendInternalErrJson()
+		fmt.Println("Json: Serialization of data failed.")
+		res.InternalErr()
 		return
 	}
 
-	ctx.SetResStatusCode(statusCode)
-	ctx.SetResContentType("application/json")
-	ctx.original.Response.SetBodyString(json)
+	res.SetStatusCode(statusCode)
+	res.SetContentType("application/json")
+	res.ctx.Response.SetBodyString(json)
 }
 
-func (ctx *Ctx) SendErrJson(statusCode int, message string) {
-	ctx.SendJson(statusCode, &errs.Err{Code: statusCode, Message: message})
+func (res *Res) JsonErr(statusCode int, message string) {
+	res.Json(statusCode, &errs.Err{Code: statusCode, Message: message})
 }
 
-func (ctx *Ctx) SendInternalErrJson() {
-	ctx.SendErrJson(500, "Internal error.")
+func (res *Res) InternalErr() {
+	res.JsonErr(500, "Internal error.")
 }
 
-func (ctx *Ctx) SetResHeader(key, val string) {
-	ctx.original.Response.Header.Set(key, val)
+func (res *Res) SetHeader(key, val string) {
+	res.ctx.Response.Header.Set(key, val)
 }
 
-func (ctx *Ctx) SetResContentType(contentType string) {
-	ctx.SetResHeader("Content-Type", contentType)
+func (res *Res) SetContentType(contentType string) {
+	res.SetHeader("Content-Type", contentType)
 }
 
-func (ctx *Ctx) SetResStatusCode(statusCode int) {
-	ctx.original.Response.SetStatusCode(statusCode)
+func (res *Res) SetStatusCode(statusCode int) {
+	res.ctx.Response.SetStatusCode(statusCode)
 }
 
-func (ctx *Ctx) SetResBodyStreamWriter(writer func(w *bufio.Writer)) {
-	ctx.original.Response.SetBodyStreamWriter(writer)
+func (res *Res) SetBodyStreamWriter(writer func(w *bufio.Writer)) {
+	res.ctx.Response.SetBodyStreamWriter(writer)
 }
 
-func (ctx *Ctx) CloseResBodyStream() error {
-	return ctx.original.Response.CloseBodyStream()
+func (res *Res) CloseBodyStream() error {
+	return res.ctx.Response.CloseBodyStream()
 }
